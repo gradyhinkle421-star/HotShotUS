@@ -197,7 +197,7 @@ drawPins(r);detail();
 }
 function detail(){
 const l=LOADS.find(x=>x[0]===sel),el=$("detail");
-if(!l||!filtered().find(x=>x[0]===sel)){el.innerHTML=`<p class="empty">Select a load to see details.</p>`;$("rt").innerHTML="";return}
+if(!l||!filtered().find(x=>x[0]===sel)){el.innerHTML=`<p class="empty">${LOADS.length?"Select a load to see details.":"Once a load is posted, its route, fuel and upkeep estimates show up here."}.</p>`;$("rt").innerHTML="";return}
 const c=calc(l);drawRoute(l);
 const tot=Math.max(1,l[6]),fp=Math.max(0,c.fuel/tot*100),mp=Math.max(0,c.maint/tot*100),np=Math.max(0,100-fp-mp);
 el.innerHTML=`<h2>${CITIES[l[1]][0]} to ${CITIES[l[2]][0]}</h2>
