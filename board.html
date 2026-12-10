@@ -223,7 +223,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const opts=Object.keys(CITIES).map(k=>`<option value="${k}">${CITIES[k][0]}</option>`).join("");
 $("pF").innerHTML=opts;$("pT").innerHTML=opts;$("pT").selectedIndex=1;
 function mineHtml(l){if(!ME||l[10]!==ME)return"";const r=REQS.filter(x=>"p_"+x.load_id===l[0]);return '<div class="mine"><b>'+r.length+' driver request'+(r.length===1?"":"s")+'</b>'+r.map(x=>'<div>'+esc(x.driver_name)+(x.company?' at '+esc(x.company):'')+', '+esc(x.trailer||"")+'</div>').join("")+'<button class="hb" id="del" style="margin-top:8px">Remove this load</button></div>'}
-const CONFIGURED=!CFG.supabaseUrl.startsWith("https://gkbypompfknphnljdouz.supabase.co
+const CONFIGURED=!CFG.supabaseUrl.startsWith("YOUR_");
 const sb=CONFIGURED?supabase.createClient(CFG.supabaseUrl,CFG.anonKey):null;
 const ACTIVE=()=>!!PROF&&["active","trialing"].includes(PROF.sub_status);
 async function api(path){const{data:{session}}=await sb.auth.getSession();const r=await fetch("/api/"+path,{method:"POST",headers:{Authorization:"Bearer "+session.access_token}});const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j}
