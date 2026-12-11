@@ -4,7 +4,8 @@ module.exports = async (req, res) => {
   try {
     const u = await userFrom(req);
     if (!u) return res.status(401).json({ error: "Log in first." });
-    const { data: p } = await admin.from("profiles").select("*").eq("id", u.id).single();
+ const { data: p, error: pe } = await admin.from("profiles").select("*").eq("id", u.id).single();
+if (!p) throw new Error("Profile lookup failed: " + (pe ? pe.message : "no row for user " + u.id));
     const price = p.role === "Broker" ? process.env.STRIPE_PRICE_BROKER : process.env.STRIPE_PRICE_DRIVER;
     let cid = p.stripe_customer_id;
     if (!cid) {
