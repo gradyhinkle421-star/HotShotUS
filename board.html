@@ -247,7 +247,7 @@ $("bAcct").onclick=()=>{if(needLogin())return;if(!PROF){toast("Loading your acco
 $("aN").value=PROF.name;$("aR").value=PROF.role;$("aR").disabled=true;$("aC").value=PROF.company||"";$("aT").value=PROF.trailer||"Gooseneck";$("aM").value=PROF.mpg||15;$("aE").textContent="";
 const price=PROF.role==="Broker"?CFG.priceBroker:CFG.priceDriver;
 $("aB").textContent=ACTIVE()?"Plan active"+(PROF.sub_period_end?" · renews "+new Date(PROF.sub_period_end).toLocaleDateString():""):"No active plan ("+price+"). "+(PROF.role==="Broker"?"You need a plan to post loads.":"You need a plan to request loads.");
-$("aBB").textContent=ACTIVE()||PROF.stripe_customer_id?"Manage billing":"Subscribe "+price;$("aBB").onclick=()=>(ACTIVE()||PROF.stripe_customer_id)?goPortal():goPay();
+$("aBB").textContent=ACTIVE()?"Manage billing":"Subscribe "+price;$("aBB").onclick=()=>ACTIVE()?goPortal():goPay();
 $("dA").showModal()};
 $("aO").onclick=async()=>{await sb.auth.signOut();$("dA").close();toast("Logged out.")};
 $("aS").onclick=async()=>{const n=$("aN").value.trim();if(!n){$("aE").textContent="Enter your name.";return}
