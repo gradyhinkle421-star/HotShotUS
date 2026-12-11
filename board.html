@@ -262,7 +262,8 @@ if(error){$("pE").textContent="Could not post. Check that your plan is active.";
 async function requestLoad(l){if(needLogin())return;if(PROF.role!=="Driver"){toast("Only driver accounts can request loads.");return}
 if(!l[0].startsWith("p_")){toast("This is a sample load. Real loads from brokers can be requested.");return}
 if(!ACTIVE()){toast("Start your driver plan to request loads.");goPay();return}
-const{error}=await sb.from("requests").upsert({load_id:l[0].slice(2),driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer},v.":"Request sent. The broker can see your name and truck.")}
+const{error}=await sb.from("requests").upsert({load_id:l[0].slice(2),driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer},{onConflict:"load_id,driver"});
+toast(error?"Could not send. Check that your plan is active.":"Request sent. The broker can see your name and truck.")}
 if(CONFIGURED){
 sb.auth.onAuthStateChange((ev,sess)=>{ME=sess?sess.user.id:null;if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs()});
 loadLoads();
