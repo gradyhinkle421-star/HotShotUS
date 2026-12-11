@@ -17,6 +17,7 @@ module.exports = async (req, res) => {
       customer: cid,
       line_items: [{ price, quantity: 1 }],
       allow_promotion_codes: true,
+            subscription_data: process.env.TRIAL_DAYS ? { trial_period_days: +process.env.TRIAL_DAYS } : undefined,
       success_url: process.env.SITE_URL + "/board?paid=1",
       cancel_url: process.env.SITE_URL + "/board",
     });
