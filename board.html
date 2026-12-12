@@ -191,13 +191,13 @@ function render(){
 const r=filtered();
 $("sCount").textContent=r.length;$("sPay").textContent=$f(r.reduce((s,l)=>s+l[6],0));
 if(r.length&&!r.find(l=>l[0]===sel))sel=r[0][0];
-$("list").innerHTML=r.length?r.map(l=>{const c=calc(l);return `<button class="card item${l[0]===sel?" sel":""}" data-id="${l[0]}"><span class="route-t">${l[8]?'<span class="tag hot">HOT</span>':""}${CITIES[l[1]][0].split(",")[0]} to ${CITIES[l[2]][0].split(",")[0]}</span><span class="num">${$f(l[6])}</span><small>${esc(l[3])} · ${l[5]} · ${l[4].toLocaleString("en-US")} lb</small><small style="text-align:right">${c.mi} mi · $${c.rate.toFixed(2)}/mi</small><small>Pickup ${esc(l[7])}</small><small style="text-align:right;color:${c.net>0?"var(--good)":"var(--bad)"};font-weight:600">Keep ${$f(c.net)}</small></button>`}).join(""):`<div class="card empty">No loads match. Clear the search or pick All trailers.</div>`;
+$("list").innerHTML=r.length?r.map(l=>{const c=calc(l);return `<button class="card item${l[0]===sel?" sel":""}" data-id="${l[0]}"><span class="route-t">${l[8]?'<span class="tag hot">HOT</span>':""}${CITIES[l[1]][0].split(",")[0]} to ${CITIES[l[2]][0].split(",")[0]}</span><span class="num">${$f(l[6])}</span><small>${esc(l[3])} · ${l[5]} · ${l[4].toLocaleString("en-US")} lb</small><small style="text-align:right">${c.mi} mi · $${c.rate.toFixed(2)}/mi</small><small>Pickup ${esc(l[7])}</small><small style="text-align:right;color:${c.net>0?"var(--good)":"var(--bad)"};font-weight:600">Keep ${$f(c.net)}</small></button>`}).join(""):`<div class="card empty">${LOADS.length?"No loads match. Clear the search or pick All trailers.":'<b style="font-size:18px">No open loads yet</b><br>Brokers can post the first one.<br><button class="btn" style="width:auto;padding:10px 20px" onclick="bPost.click()">Post a load</button>'}</div>`;
 $("list").querySelectorAll(".item").forEach(b=>b.onclick=()=>pick(b.dataset.id));
 drawPins(r);detail();
 }
 function detail(){
 const l=LOADS.find(x=>x[0]===sel),el=$("detail");
-if(!l||!filtered().find(x=>x[0]===sel)){el.innerHTML=`<p class="empty">${LOADS.length?"Select a load to see details.":"Once a load is posted, its route, fuel and upkeep estimates show up here."}.</p>`;$("rt").innerHTML="";return}
+if(!l||!filtered().find(x=>x[0]===sel)){el.innerHTML=`<p class="empty">${LOADS.length?"Select a load to see details.":"Once a load is posted, its route, fuel and upkeep estimates show up here."}</p>`;$("rt").innerHTML="";return}
 const c=calc(l);drawRoute(l);
 const tot=Math.max(1,l[6]),fp=Math.max(0,c.fuel/tot*100),mp=Math.max(0,c.maint/tot*100),np=Math.max(0,100-fp-mp);
 el.innerHTML=`<h2>${CITIES[l[1]][0]} to ${CITIES[l[2]][0]}</h2>
@@ -262,8 +262,8 @@ if(error){$("pE").textContent="Could not post. Check that your plan is active.";
 async function requestLoad(l){if(needLogin())return;if(PROF.role!=="Driver"){toast("Only driver accounts can request loads.");return}
 if(!l[0].startsWith("p_")){toast("This is a sample load. Real loads from brokers can be requested.");return}
 if(!ACTIVE()){toast("Start your driver plan to request loads.");goPay();return}
-const{error}=await sb.from("requests").upsert({load_id:l[0].slice(2),driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer},{onConflict:"load_id,driver"});
-toast(error?"Could not send. Check that your plan is active.":"Request sent. The broker can see your name and truck.")}
+const{error}=await sb.from("requests").upsert({load_id:l[0].slice(2),driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer},{onConflict:"load_id,driver",ignoreDuplicates:true});
+toast(error?"Could not send: "+error.message:"Request sent. The broker can see your name and truck.")}
 if(CONFIGURED){
 sb.auth.onAuthStateChange((ev,sess)=>{ME=sess?sess.user.id:null;if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs()});
 loadLoads();
