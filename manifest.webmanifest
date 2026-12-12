@@ -1,0 +1,1 @@
+{"name": "Hotshotus", "short_name": "Hotshotus", "start_url": "/board", "scope": "/", "display": "standalone", "background_color": "#eceff1", "theme_color": "#e8461e", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}]}
