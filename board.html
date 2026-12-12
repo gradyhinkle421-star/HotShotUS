@@ -6,6 +6,8 @@
 <title>Hotshot Board – open loads, fuel and upkeep costs</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{--bg:#eceff1;--surf:#fff;--ink:#14181c;--mut:#5a656e;--line:#d3d9dd;--acc:#e8461e;--accink:#fff;--good:#0c7a45;--bad:#b3261e;--land:#dfe4e7;--water:#eceff1;--gn:#2c6fb0;--fl:#e8461e;--dv:#7a4fb5;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -65,6 +67,7 @@ select,input{width:100%;background:var(--bg);border:1px solid var(--line);border
 .hb:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--surf);color:var(--ink);width:min(440px,94vw);padding:16px}dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{margin:0 0 8px;font-size:26px}.f{display:grid;gap:10px}.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}.chk input{width:auto}.err{color:var(--bad);font-size:13px;min-height:1.2em}.mine{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
+#map{height:420px;background:var(--water);z-index:0}.rq{padding:8px 0;border-top:1px solid var(--line);margin-top:8px}.mine a{color:var(--acc);font-weight:600}
 </style>
 </head>
 <body>
@@ -78,8 +81,8 @@ dialog h2{margin:0 0 8px;font-size:26px}.f{display:grid;gap:10px}.f2{display:gri
 <main>
 <section class="left">
 <div class="card map">
-<svg id="map" viewBox="0 0 820 460" role="img" aria-label="Map of open hotshot loads"></svg>
-<div class="legend"><span><i style="background:var(--gn)"></i>Gooseneck</span><span><i style="background:var(--fl)"></i>Flatbed</span><span><i style="background:var(--dv)"></i>Dovetail</span><span>Pin = pickup</span></div>
+<div id="map" role="region" aria-label="Map of open hotshot loads"></div>
+<div class="legend"><span><i style="background:var(--gn)"></i>Gooseneck</span><span><i style="background:var(--fl)"></i>Flatbed</span><span><i style="background:var(--dv)"></i>Dovetail</span><span>Pin = pickup area (exact address shared after you are accepted)</span></div>
 </div>
 <div class="card detail" id="detail"></div>
 </section>
@@ -111,131 +114,96 @@ dialog h2{margin:0 0 8px;font-size:26px}.f{display:grid;gap:10px}.f2{display:gri
 <dialog id="dA"><h2>Your account</h2><div class="f">
 <div><label for="aN">Name</label><input id="aN" maxlength="60" autocomplete="name"></div>
 <div class="f2"><div><label for="aR">I am a</label><select id="aR"><option>Driver</option><option>Broker</option></select></div><div><label for="aC">Company or truck</label><input id="aC" maxlength="80" placeholder="Optional"></div></div>
+<div><label for="aP">Phone (shared only after a broker accepts a request)</label><input id="aP" type="tel" maxlength="20" autocomplete="tel"></div>
 <div class="f2"><div><label for="aT">My trailer (drivers)</label><select id="aT"><option>Gooseneck</option><option>Flatbed</option><option>Dovetail</option></select></div><div><label for="aM">Empty MPG (drivers)</label><input id="aM" type="number" step=".5" value="15"></div></div>
 <div class="mine" style="margin:0"><div id="aB"></div><div class="f2" style="margin-top:8px"><button class="hb pri" id="aBB">Subscribe</button><button class="hb" id="aO">Log out</button></div></div>
 <div class="note" style="margin:0">Your name, company and trailer show to brokers or drivers on loads you post or request.</div>
 <div class="err" id="aE" role="alert"></div>
 <div class="f2"><button class="hb" id="aX">Cancel</button><button class="hb pri" id="aS">Save account</button></div></div></dialog>
 <dialog id="dP"><h2>Post a load</h2><div class="f">
-<div class="f2"><div><label for="pF">Pickup city</label><select id="pF"></select></div><div><label for="pT">Drop-off city</label><select id="pT"></select></div></div>
+<div><label for="pA">Pickup address</label><input id="pA" maxlength="150" placeholder="Street, city, state"></div>
+<div><label for="pB">Drop-off address</label><input id="pB" maxlength="150" placeholder="Street, city, state"></div>
 <div><label for="pC">Cargo</label><input id="pC" maxlength="80" placeholder="e.g. Skid steer, 8 pallets of tile"></div>
 <div class="f2"><div><label for="pL">Weight (lb)</label><input id="pL" type="number" min="1" max="16500"></div><div><label for="pY">Pay ($)</label><input id="pY" type="number" min="1"></div></div>
-<div class="f2"><div><label for="pR">Trailer needed</label><select id="pR"><option>Gooseneck</option><option>Flatbed</option><option>Dovetail</option></select></div><div><label for="pD">Pickup</label><select id="pD"><option>Today</option><option>Tomorrow</option><option>Dec 9</option><option>Dec 10</option><option>Dec 11</option></select></div></div>
+<div class="f2"><div><label for="pR">Trailer needed</label><select id="pR"><option>Gooseneck</option><option>Flatbed</option><option>Dovetail</option></select></div><div><label for="pD">Pickup</label><select id="pD"></select></div></div>
 <label class="chk"><input type="checkbox" id="pH"> Hot load (needs a truck now)</label>
 <div class="err" id="pE" role="alert"></div>
 <div class="f2"><button class="hb" id="pX">Cancel</button><button class="hb pri" id="pS">Post load</button></div></div></dialog>
 <p style="text-align:center;font-size:13px;color:var(--mut);padding-bottom:24px"><a href="/" style="color:inherit">Home</a> · <a href="/terms" style="color:inherit">Terms</a> · <a href="/privacy" style="color:inherit">Privacy</a> · <a href="/contact" style="color:inherit">Contact</a></p>
 <div id="toast" role="status"></div>
+<script src="/config.js"></script>
 <script>
-// === EDIT THESE (the anon key is public by design; the service key must never go here) ===
-const CFG={supabaseUrl:"https://gkbypompfknphnljdouz.supabase.co",anonKey:"sb_publishable_5wrCo50NSRKziB4KHlSseQ_3C4FmytU",samples:false,priceDriver:"$29/mo",priceBroker:"$49/mo"};
-const CITIES={DAL:["Dallas, TX",-96.8,32.8],HOU:["Houston, TX",-95.4,29.8],OKC:["Oklahoma City, OK",-97.5,35.5],DEN:["Denver, CO",-105,39.7],ATL:["Atlanta, GA",-84.4,33.7],NAS:["Nashville, TN",-86.8,36.2],CHI:["Chicago, IL",-87.6,41.9],KC:["Kansas City, MO",-94.6,39.1],PHX:["Phoenix, AZ",-112,33.4],MID:["Midland, TX",-102.1,32],WIL:["Williston, ND",-103.6,48.1],CLT:["Charlotte, NC",-80.8,35.2],SLC:["Salt Lake City, UT",-111.9,40.8],MEM:["Memphis, TN",-90,35.1],LA:["Lafayette, LA",-92,30.2],BIL:["Billings, MT",-108.5,45.8]};
-// id, from, to, cargo, lbs, trailer, pay, pickup, hot
-const SEED=[
-[1,"MID","DEN","Pump skid + wellhead parts",9800,"Gooseneck",1850,"Today",1],
-[2,"HOU","ATL","Skid steer (CAT 262)",8400,"Gooseneck",2100,"Today",1],
-[3,"DAL","KC","Pallets of HVAC units",6200,"Flatbed",1150,"Tomorrow",0],
-[4,"OKC","CHI","Crated machine tooling",11500,"Gooseneck",2300,"Tomorrow",1],
-[5,"WIL","DEN","Drilling mud totes",12800,"Gooseneck",2650,"Today",1],
-[6,"PHX","SLC","Steel beams (bundled)",7600,"Flatbed",1500,"Dec 9",0],
-[7,"NAS","CLT","Show trailer + equipment",5400,"Dovetail",980,"Dec 9",0],
-[8,"MEM","HOU","Pipe fittings, 14 pallets",10200,"Flatbed",1380,"Tomorrow",0],
-[9,"LA","DAL","Generator (diesel, 20 kW)",6800,"Dovetail",1020,"Dec 8",1],
-[10,"BIL","SLC","Lumber, 3 units",9400,"Flatbed",1720,"Dec 10",0],
-[11,"KC","NAS","Mini excavator",11800,"Gooseneck",1560,"Dec 10",0],
-[12,"DEN","PHX","Trade-show display crates",3800,"Dovetail",1340,"Dec 8",1],
-[13,"ATL","MEM","Auto parts, 8 pallets",7200,"Flatbed",1090,"Dec 9",0],
-[14,"CHI","KC","Roof trusses",8600,"Flatbed",880,"Dec 11",0]
-];
-const COL={Gooseneck:"var(--gn)",Flatbed:"var(--fl)",Dovetail:"var(--dv)"};
-const OUT="-124.7,48.4 -122.8,49 -95.2,49 -89.6,48 -84.8,46.9 -82.5,45.3 -82.4,43 -83.1,42 -79,42.8 -76.5,43.6 -75,45 -71.5,45 -69.2,47.4 -67.8,47 -67,44.8 -70,43.6 -70.8,42.3 -70,41.7 -73.7,40.9 -74,39.7 -75.5,38.5 -76,37 -75.7,35.5 -77.5,34.5 -79,33.5 -81,32 -81.4,30.5 -80.1,26.8 -80.4,25.2 -81.2,25.2 -82.7,27.8 -83.7,29.9 -85.3,29.7 -87.5,30.3 -89.5,30.2 -89.2,29.1 -91.5,29.5 -93.8,29.7 -95,29 -97.2,27.7 -97.2,25.9 -99.1,26.4 -101,29.4 -102.7,29.7 -104.5,29.6 -104.9,30.6 -106.5,31.8 -108.2,31.8 -108.2,31.3 -111,31.3 -114.8,32.5 -117.1,32.5 -118.5,34 -120.6,34.5 -121.9,36.6 -122.5,37.8 -123.8,39.5 -124.4,40.4 -124.1,43 -124.1,46.2";
-const P=(lon,lat)=>[(lon+125)*13.4+15,(50.5-lat)*17];
+const CFG={supabaseUrl:"https://gkbypompfknphnljdouz.supabase.co",anonKey:"sb_publishable_5wrCo50NSRKziB4KHlSseQ_3C4FmytU",mapboxToken:window.MAPBOX_TOKEN||"YOUR_MAPBOX_TOKEN",priceDriver:"$29/mo",priceBroker:"$49/mo"};
 const $=id=>document.getElementById(id);
-const miles=(a,b)=>{const R=3959,r=Math.PI/180,[,lo1,la1]=CITIES[a],[,lo2,la2]=CITIES[b];const h=Math.sin((la2-la1)*r/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin((lo2-lo1)*r/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h))*1.18)};
+const COL={Gooseneck:"#2c6fb0",Flatbed:"#e8461e",Dovetail:"#7a4fb5"};
 const $f=n=>"$"+Math.round(n).toLocaleString("en-US");
-let sel="1",LOADS=[],POSTED=[],REQS=[],ME=null,db=null,PROF=null;const rebuild=()=>{LOADS=(CFG.samples?SEED.map(a=>[String(a[0]),...a.slice(1)]):[]).concat(POSTED)};rebuild();
-function calc(l){
-const mi=miles(l[1],l[2]),base=+$("iM").value||15,d=+$("iD").value||0,u=+$("iU").value||0;
-const mpg=Math.max(7,base-l[4]/1000*0.3);
-const gal=mi/mpg,fuel=gal*d,maint=mi*u,net=l[6]-fuel-maint;
-return{mi,mpg,gal,fuel,maint,net,rate:l[6]/mi,hrs:mi/55};
-}
-function drawMap(){
-const s=$("map");
-let h=`<polygon class="land" points="${OUT.split(" ").map(p=>{const[a,b]=p.split(",");return P(+a,+b).join(",")}).join(" ")}"/>`;
-h+=`<g id="rt"></g>`;
-const seen={};
-LOADS.forEach(l=>{[l[1],l[2]].forEach(c=>{if(seen[c])return;seen[c]=1;const[x,y]=P(CITIES[c][1],CITIES[c][2]);h+=`<text class="city" x="${x+9}" y="${y+4}">${CITIES[c][0].split(",")[0]}</text>`})});
-h+=`<g id="pins"></g>`;
-s.innerHTML=h;
-}
-function drawPins(list){
-let h="";
-list.forEach(l=>{const[x,y]=P(CITIES[l[1]][1],CITIES[l[1]][2]);
-h+=`<g class="pin${l[0]===sel?" sel":""}" tabindex="0" role="button" aria-label="Load ${CITIES[l[1]][0]} to ${CITIES[l[2]][0]}, ${$f(l[6])}" data-id="${l[0]}"><circle cx="${x}" cy="${y}" r="${l[8]?9:7}" fill="${COL[l[5]]}"/>${l[8]?`<text x="${x}" y="${y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" style="pointer-events:none">!</text>`:""}</g>`});
-$("pins").innerHTML=h;
-$("pins").querySelectorAll(".pin").forEach(p=>{p.onclick=()=>pick(p.dataset.id);p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(p.dataset.id)}}});
-}
-function drawRoute(l){
-const[a,b]=[P(CITIES[l[1]][1],CITIES[l[1]][2]),P(CITIES[l[2]][1],CITIES[l[2]][2])];
-const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2-Math.hypot(b[0]-a[0],b[1]-a[1])*.15;
-$("rt").innerHTML=`<path class="route" d="M${a[0]},${a[1]} Q${mx},${my} ${b[0]},${b[1]}"/><circle cx="${b[0]}" cy="${b[1]}" r="8" fill="var(--ink)"/><text x="${b[0]}" y="${b[1]+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--bg)">D</text>`;
-}
-function filtered(){
-const t=$("fT").value,q=$("fQ").value.toLowerCase(),s=$("fS").value;
-let r=LOADS.filter(l=>(!t||l[5]===t)&&(!q||(CITIES[l[1]][0]+CITIES[l[2]][0]+l[3]).toLowerCase().includes(q)));
-const k={net:l=>-calc(l).net,rate:l=>-calc(l).rate,pay:l=>-l[6],mi:l=>calc(l).mi}[s];
-return r.sort((a,b)=>k(a)-k(b));
-}
-function render(){
-const r=filtered();
-$("sCount").textContent=r.length;$("sPay").textContent=$f(r.reduce((s,l)=>s+l[6],0));
-if(r.length&&!r.find(l=>l[0]===sel))sel=r[0][0];
-$("list").innerHTML=r.length?r.map(l=>{const c=calc(l);return `<button class="card item${l[0]===sel?" sel":""}" data-id="${l[0]}"><span class="route-t">${l[8]?'<span class="tag hot">HOT</span>':""}${CITIES[l[1]][0].split(",")[0]} to ${CITIES[l[2]][0].split(",")[0]}</span><span class="num">${$f(l[6])}</span><small>${esc(l[3])} · ${l[5]} · ${l[4].toLocaleString("en-US")} lb</small><small style="text-align:right">${c.mi} mi · $${c.rate.toFixed(2)}/mi</small><small>Pickup ${esc(l[7])}</small><small style="text-align:right;color:${c.net>0?"var(--good)":"var(--bad)"};font-weight:600">Keep ${$f(c.net)}</small></button>`}).join(""):`<div class="card empty">${LOADS.length?"No loads match. Clear the search or pick All trailers.":'<b style="font-size:18px">No open loads yet</b><br>Brokers can post the first one.<br><button class="btn" style="width:auto;padding:10px 20px" onclick="bPost.click()">Post a load</button>'}</div>`;
-$("list").querySelectorAll(".item").forEach(b=>b.onclick=()=>pick(b.dataset.id));
-drawPins(r);detail();
-}
-function detail(){
-const l=LOADS.find(x=>x[0]===sel),el=$("detail");
-if(!l||!filtered().find(x=>x[0]===sel)){el.innerHTML=`<p class="empty">${LOADS.length?"Select a load to see details.":"Once a load is posted, its route, fuel and upkeep estimates show up here."}</p>`;$("rt").innerHTML="";return}
-const c=calc(l);drawRoute(l);
-const tot=Math.max(1,l[6]),fp=Math.max(0,c.fuel/tot*100),mp=Math.max(0,c.maint/tot*100),np=Math.max(0,100-fp-mp);
-el.innerHTML=`<h2>${CITIES[l[1]][0]} to ${CITIES[l[2]][0]}</h2>
-<p class="sub">${esc(l[3])} · ${l[4].toLocaleString("en-US")} lb on a ${l[5].toLowerCase()} · pickup ${esc(String(l[7]).toLowerCase())}</p>
-<div class="grid">
-<div><small>Distance</small><b>${c.mi} mi</b></div>
-<div><small>Drive time (about)</small><b>${Math.floor(c.hrs)} h ${Math.round(c.hrs%1*60)} m</b></div>
-<div><small>Fuel, ${c.gal.toFixed(0)} gal at ${c.mpg.toFixed(1)} mpg loaded</small><b>${$f(c.fuel)}</b></div>
-<div><small>Upkeep (tires, oil, brakes)</small><b>${$f(c.maint)}</b></div>
-</div>
-<div class="net${c.net<0?" neg":""}"><div><div style="font-size:13px">You keep, before insurance and taxes</div><div style="font-size:13px;opacity:.9">$${c.rate.toFixed(2)}/mi paid · $${(c.net/c.mi).toFixed(2)}/mi kept</div></div><div class="num">${$f(c.net)}</div></div>
-<div class="bar" aria-hidden="true"><i style="width:${np}%;background:var(--good)"></i><i style="width:${fp}%;background:var(--acc)"></i><i style="width:${mp}%;background:var(--mut)"></i></div>
-<div class="svc">Green: yours. Orange: fuel. Grey: upkeep. This trip uses about ${(c.mi/7500*100).toFixed(0)}% of a 7,500 mi oil interval and ${(c.mi/50000*100).toFixed(1)}% of a 50,000 mi tire set.</div>
-<button class="btn" id="take">Request this load</button>
-<div class="note">${l[9]?"Posted by "+esc(l[9])+". ":"Sample load. "}Distances are straight-line plus 18% for roads; weigh in with your own DOT and axle limits before accepting.</div>${mineHtml(l)}`;if($("del"))$("del").onclick=()=>removeLoad(l);
-$("take").onclick=()=>requestLoad(l);
-}
-function pick(id){sel=id;render()}
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3200)}
-try{const s=JSON.parse(localStorage.getItem("hs")||"null");if(s){$("iD").value=s.d;$("iM").value=s.m;$("iU").value=s.u}}catch(e){}
-["fT","fS","fQ","iD","iM","iU"].forEach(i=>$(i).addEventListener("input",()=>{try{localStorage.setItem("hs",JSON.stringify({d:$("iD").value,m:$("iM").value,u:$("iU").value}))}catch(e){}render()}));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const opts=Object.keys(CITIES).map(k=>`<option value="${k}">${CITIES[k][0]}</option>`).join("");
-$("pF").innerHTML=opts;$("pT").innerHTML=opts;$("pT").selectedIndex=1;
-function mineHtml(l){if(!ME||l[10]!==ME)return"";const r=REQS.filter(x=>"p_"+x.load_id===l[0]);return '<div class="mine"><b>'+r.length+' driver request'+(r.length===1?"":"s")+'</b>'+r.map(x=>'<div>'+esc(x.driver_name)+(x.company?' at '+esc(x.company):'')+', '+esc(x.trailer||"")+'</div>').join("")+'<button class="hb" id="del" style="margin-top:8px">Remove this load</button></div>'}
 const CONFIGURED=!CFG.supabaseUrl.startsWith("YOUR_");
 const sb=CONFIGURED?supabase.createClient(CFG.supabaseUrl,CFG.anonKey):null;
+const TOK=CFG.mapboxToken,HAVE_MAP=!TOK.startsWith("YOUR_");
+let LOADS=[],REQS=[],ME=null,PROF=null,sel=null,CT={},PRIV={},ROUTES={};
 const ACTIVE=()=>!!PROF&&["active","trialing"].includes(PROF.sub_status);
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3600)}
+let map=null,pins=null,rte=null;
+if(HAVE_MAP){map=L.map("map",{scrollWheelZoom:false}).setView([39.5,-98.35],4);
+L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token="+TOK,{tileSize:512,zoomOffset:-1,maxZoom:18,attribution:"&copy; Mapbox &copy; OpenStreetMap"}).addTo(map);
+pins=L.layerGroup().addTo(map);rte=L.layerGroup().addTo(map)}
+else $("map").innerHTML='<div class="empty">Add your Mapbox token in the CFG block to show the live map.</div>';
+(function(){const o=["Today","Tomorrow"];for(let i=2;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);o.push(d.toLocaleDateString("en-US",{month:"short",day:"numeric"}))}$("pD").innerHTML=o.map(x=>"<option>"+x+"</option>").join("")})();
+const hav=(a,b)=>{const r=Math.PI/180,h=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lng-a.lng)*r/2)**2;return 2*3959*Math.asin(Math.sqrt(h))*1.18};
+async function geocode(q){const r=await fetch("https://api.mapbox.com/search/geocode/v6/forward?country=us&limit=1&q="+encodeURIComponent(q)+"&access_token="+TOK);const j=await r.json();const f=j.features&&j.features[0];if(!f)throw new Error("Could not find the address: "+q);
+const p=f.properties||{},cx=p.context||{},st=cx.region&&cx.region.region_code,pl=cx.place&&cx.place.name;
+return{lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1],full:p.full_address||p.name,label:(pl&&st)?pl+", "+st:(p.place_formatted||p.name)}}
+async function drive(a,b){try{const r=await fetch("https://api.mapbox.com/directions/v5/mapbox/driving/"+a.lng+","+a.lat+";"+b.lng+","+b.lat+"?overview=false&access_token="+TOK);const t=(await r.json()).routes[0];return{mi:Math.max(1,Math.round(t.distance/1609.34)),mins:Math.round(t.duration/60)}}catch(e){const m=Math.max(1,Math.round(hav(a,b)));return{mi:m,mins:Math.round(m/55*60)}}}
+function calc(l){const base=+$("iM").value||15,d=+$("iD").value||0,u=+$("iU").value||0,mpg=Math.max(7,base-l.lbs/1000*0.3),gal=l.mi/mpg,fuel=gal*d,maint=l.mi*u;return{mi:l.mi,mpg,gal,fuel,maint,net:l.pay-fuel-maint,rate:l.pay/l.mi,hrs:l.mins/60}}
+function filtered(){const t=$("fT").value,q=$("fQ").value.toLowerCase(),s=$("fS").value;const r=LOADS.filter(l=>(!t||l.trailer===t)&&(!q||(l.from+l.to+l.cargo).toLowerCase().includes(q)));const k={net:l=>-calc(l).net,rate:l=>-calc(l).rate,pay:l=>-l.pay,mi:l=>l.mi}[s];return r.sort((a,b)=>k(a)-k(b))}
+const short=x=>x.split(",")[0];
+function render(){const r=filtered();$("sCount").textContent=r.length;$("sPay").textContent=$f(r.reduce((s,l)=>s+l.pay,0));
+if(!r.length)sel=null;else if(!r.find(l=>l.id===sel))sel=r[0].id;
+$("list").innerHTML=r.length?r.map(l=>{const c=calc(l);return '<button class="card item'+(l.id===sel?" sel":"")+'" data-id="'+l.id+'"><span class="route-t">'+(l.hot?'<span class="tag hot">HOT</span>':"")+esc(short(l.from))+' to '+esc(short(l.to))+'</span><span class="num">'+$f(l.pay)+'</span><small>'+esc(l.cargo)+' · '+l.trailer+' · '+l.lbs.toLocaleString("en-US")+' lb</small><small style="text-align:right">'+c.mi+' mi · $'+c.rate.toFixed(2)+'/mi</small><small>Pickup '+esc(l.pickup)+'</small><small style="text-align:right;color:'+(c.net>0?"var(--good)":"var(--bad)")+';font-weight:600">Keep '+$f(c.net)+'</small></button>'}).join(""):'<div class="card empty"><b style="font-size:18px">No open loads yet</b><br>Brokers can post the first one.<br><button class="btn" style="width:auto;padding:10px 20px" onclick="bPost.click()">Post a load</button></div>';
+$("list").querySelectorAll(".item").forEach(b=>b.onclick=()=>pick(b.dataset.id));
+drawPins(r);detail()}
+function drawPins(r){if(!map)return;pins.clearLayers();r.forEach(l=>{L.circleMarker([l.plat,l.plng],{radius:l.hot?10:8,color:l.id===sel?"#14181c":"#fff",weight:l.id===sel?3:2,fillColor:COL[l.trailer],fillOpacity:1}).bindTooltip(short(l.from)+" to "+short(l.to)+" · "+$f(l.pay)).on("click",()=>pick(l.id)).addTo(pins)})}
+async function drawRoute(l){if(!rte)return;let g=ROUTES[l.id];if(!g){try{const r=await fetch("https://api.mapbox.com/directions/v5/mapbox/driving/"+l.plng+","+l.plat+";"+l.dlng+","+l.dlat+"?overview=full&geometries=geojson&access_token="+TOK);g=(await r.json()).routes[0].geometry;ROUTES[l.id]=g}catch(e){g={type:"LineString",coordinates:[[l.plng,l.plat],[l.dlng,l.dlat]]}}}
+if(sel!==l.id)return;rte.clearLayers();const ln=L.geoJSON(g,{style:{color:"#e8461e",weight:5}}).addTo(rte);L.circleMarker([l.dlat,l.dlng],{radius:8,color:"#fff",weight:2,fillColor:"#14181c",fillOpacity:1}).bindTooltip("Drop-off area").addTo(rte);map.fitBounds(ln.getBounds(),{padding:[40,40]})}
+const card=c=>c&&c.name?'<div style="margin-top:6px"><b>'+esc(c.name)+'</b>'+(c.company?' at '+esc(c.company):'')+'<br>'+(c.phone?'<a href="tel:'+esc(c.phone.replace(/[^\d+]/g,""))+'">Call '+esc(c.phone)+'</a> · <a href="sms:'+esc(c.phone.replace(/[^\d+]/g,""))+'">Text</a> · ':'')+(c.email?'<a href="mailto:'+esc(c.email)+'">Email</a>':'')+'</div>':'';
+const addr=l=>{const p=PRIV[l.id];return p&&p.pickup_addr?'<div style="margin-top:8px"><b>Pickup:</b> '+esc(p.pickup_addr)+'<br><b>Drop-off:</b> '+esc(p.drop_addr)+'</div>':''};
+function actions(l){
+if(l.by===ME){const rs=REQS.filter(x=>x.load_id===l.id);return '<div class="mine"><b>'+rs.length+' driver request'+(rs.length===1?"":"s")+'</b>'+rs.map(x=>'<div class="rq">'+esc(x.driver_name)+(x.company?' at '+esc(x.company):'')+', '+esc(x.trailer||"")+(x.note?'<br><i>'+esc(x.note)+'</i>':'')+(x.status==="pending"?'<br><button class="hb pri" data-act="acc" data-id="'+x.id+'">Accept</button> <button class="hb" data-act="dec" data-id="'+x.id+'">Decline</button>':'<br><b>'+(x.status==="accepted"?"Accepted":"Declined")+'</b>'+(x.status==="accepted"?card(CT[x.id]):""))+'</div>').join("")+addr(l)+'<br><button class="hb" data-act="del" style="margin-top:8px">Remove this load</button></div>'}
+const m=REQS.find(x=>x.load_id===l.id&&x.driver===ME);
+if(!m)return '<input id="rn" maxlength="140" placeholder="Note to broker (optional): ETA, truck details" style="margin-top:8px"><button class="btn" data-act="req">Request this load</button>';
+if(m.status==="pending")return '<div class="mine"><b>Request sent.</b> Waiting for the broker.<br><button class="hb" data-act="wd" data-id="'+m.id+'" style="margin-top:6px">Withdraw request</button></div>';
+if(m.status==="accepted")return '<div class="mine"><b>Accepted.</b> Contact the broker:'+card(CT[m.id])+addr(l)+'</div>';
+return '<div class="mine">The broker went with another driver.</div>'}
+async function extras(l){let ch=false;const acc=REQS.filter(x=>x.load_id===l.id&&x.status==="accepted");
+for(const r of acc)if(!CT[r.id]){const{data}=await sb.rpc("request_contact",{rid:r.id});CT[r.id]=(data&&data[0])||{};ch=true}
+if((l.by===ME||acc.some(r=>r.driver===ME))&&!PRIV[l.id]){const{data}=await sb.from("load_private").select("*").eq("load_id",l.id).maybeSingle();PRIV[l.id]=data||{};ch=true}
+if(ch&&sel===l.id)detail(true)}
+function detail(skip){const el=$("detail"),l=filtered().find(x=>x.id===sel);
+if(!l){el.innerHTML='<p class="empty">'+(LOADS.length?"Select a load to see details.":"Once a load is posted, its route, fuel and upkeep estimates show up here.")+'</p>';if(rte)rte.clearLayers();return}
+const c=calc(l),tot=Math.max(1,l.pay),fp=Math.max(0,c.fuel/tot*100),mp=Math.max(0,c.maint/tot*100),np=Math.max(0,100-fp-mp);
+el.innerHTML='<h2>'+esc(l.from)+' to '+esc(l.to)+'</h2><p class="sub">'+esc(l.cargo)+' · '+l.lbs.toLocaleString("en-US")+' lb on a '+l.trailer.toLowerCase()+' · pickup '+esc(l.pickup.toLowerCase())+'</p>'+
+'<div class="grid"><div><small>Road distance</small><b>'+c.mi+' mi</b></div><div><small>Drive time (about)</small><b>'+Math.floor(c.hrs)+' h '+Math.round(c.hrs%1*60)+' m</b></div><div><small>Fuel, '+c.gal.toFixed(0)+' gal at '+c.mpg.toFixed(1)+' mpg loaded</small><b>'+$f(c.fuel)+'</b></div><div><small>Upkeep (tires, oil, brakes)</small><b>'+$f(c.maint)+'</b></div></div>'+
+'<div class="net'+(c.net<0?" neg":"")+'"><div><div style="font-size:13px">You keep, before insurance and taxes</div><div style="font-size:13px;opacity:.9">$'+c.rate.toFixed(2)+'/mi paid · $'+(c.net/c.mi).toFixed(2)+'/mi kept</div></div><div class="num">'+$f(c.net)+'</div></div>'+
+'<div class="bar" aria-hidden="true"><i style="width:'+np+'%;background:var(--good)"></i><i style="width:'+fp+'%;background:var(--acc)"></i><i style="width:'+mp+'%;background:var(--mut)"></i></div>'+
+'<div class="svc">Green: yours. Orange: fuel. Grey: upkeep. This trip uses about '+(c.mi/7500*100).toFixed(0)+'% of a 7,500 mi oil interval and '+(c.mi/50000*100).toFixed(1)+'% of a 50,000 mi tire set.</div>'+actions(l)+
+'<div class="note">Posted by '+esc(l.byName)+'. Distance and time are driving estimates; check your own route, DOT and axle limits before accepting.</div>';
+if(!skip)drawRoute(l);extras(l)}
+$("detail").onclick=async e=>{const b=e.target.closest("[data-act]");if(!b)return;const l=LOADS.find(x=>x.id===sel),a=b.dataset.act,id=b.dataset.id;
+if(a==="req")return requestLoad(l);
+if(a==="del"){const{error}=await sb.from("loads").delete().eq("id",l.id);toast(error?"Could not remove the load.":"Load removed.");return}
+if(a==="wd"){const{error}=await sb.from("requests").delete().eq("id",id);toast(error?"Could not withdraw.":"Request withdrawn.");await loadReqs();return}
+if(a==="acc"||a==="dec"){const{error}=await sb.from("requests").update({status:a==="acc"?"accepted":"declined"}).eq("id",id);toast(error?"Could not update: "+error.message:a==="acc"?"Accepted. You can now see the driver's contact details.":"Declined.");await loadReqs()}};
+function pick(id){sel=id;render()}
+function needLogin(){if(!CONFIGURED){toast("Setup needed: add your Supabase keys in the CFG block.");return true}if(!ME){$("lErr").textContent="";$("dL").showModal();return true}if(!PROF){toast("Loading your account...");return true}return false}
 async function api(path){const{data:{session}}=await sb.auth.getSession();const r=await fetch("/api/"+path,{method:"POST",headers:{Authorization:"Bearer "+session.access_token}});const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j}
 async function goPay(){try{toast("Opening secure checkout...");location.href=(await api("checkout")).url}catch(e){toast(e.message)}}
 async function goPortal(){try{location.href=(await api("portal")).url}catch(e){toast(e.message)}}
 function applyProf(){$("bAcct").textContent=PROF?PROF.name+" ("+PROF.role+")":"Log in / Sign up";if(PROF&&PROF.role==="Driver"){$("iM").value=PROF.mpg;$("fT").value=PROF.trailer}render()}
-function needLogin(){if(!CONFIGURED){toast("Setup needed: add your Supabase keys in the CFG block.");return true}if(!ME){$("lErr").textContent="";$("dL").showModal();return true}return false}
 async function loadProfile(){const{data}=await sb.from("profiles").select("*").eq("id",ME).single();PROF=data;applyProf()}
 async function loadLoads(){const{data}=await sb.from("loads").select("*").order("created_at",{ascending:false});
-POSTED=(data||[]).map(x=>["p_"+x.id,x.from_city,x.to_city,String(x.cargo),+x.lbs,x.trailer,+x.pay,String(x.pickup),x.hot?1:0,String(x.poster_name),x.poster]).filter(a=>CITIES[a[1]]&&CITIES[a[2]]&&COL[a[5]]);rebuild();render()}
-async function loadReqs(){if(!ME){REQS=[];detail();return}const{data}=await sb.from("requests").select("*");REQS=data||[];detail()}
-async function removeLoad(l){const{error}=await sb.from("loads").delete().eq("id",l[0].slice(2));toast(error?"Could not remove the load.":"Load removed.")}
+LOADS=(data||[]).filter(x=>x.plat!=null&&x.dlat!=null&&COL[x.trailer]).map(x=>({id:x.id,from:String(x.from_city||""),to:String(x.to_city||""),cargo:String(x.cargo),lbs:+x.lbs,trailer:x.trailer,pay:+x.pay,pickup:String(x.pickup),hot:!!x.hot,by:x.poster,byName:String(x.poster_name),plat:+x.plat,plng:+x.plng,dlat:+x.dlat,dlng:+x.dlng,mi:+x.miles||1,mins:+x.drive_minutes||60}));render()}
+async function loadReqs(){if(!ME){REQS=[];detail(true);return}const{data}=await sb.from("requests").select("*");REQS=data||[];detail(true)}
 $("lPr").textContent="Drivers: "+CFG.priceDriver+" to request loads. Brokers: "+CFG.priceBroker+" to post loads. Browsing is free.";
 $("lMode").onchange=()=>{$("lUp").style.display=$("lMode").value==="up"?"grid":"none"};
 $("lX").onclick=()=>$("dL").close();$("aX").onclick=()=>$("dA").close();$("pX").onclick=()=>$("dP").close();
@@ -243,34 +211,43 @@ $("lS").onclick=async()=>{$("lErr").textContent="";const e=$("lE").value.trim(),
 try{if(up){const n=$("lN").value.trim();if(!n)throw new Error("Enter your name.");const{data,error}=await sb.auth.signUp({email:e,password:p,options:{data:{name:n.slice(0,60),role:$("lR").value},emailRedirectTo:location.origin+"/board"}});if(error)throw error;if(!data.session){$("lErr").textContent="Check your email to confirm, then log in.";return}}
 else{const{error}=await sb.auth.signInWithPassword({email:e,password:p});if(error)throw error}
 $("dL").close()}catch(x){$("lErr").textContent=x.message}};
-$("bAcct").onclick=()=>{if(needLogin())return;if(!PROF){toast("Loading your account...");return}
-$("aN").value=PROF.name;$("aR").value=PROF.role;$("aR").disabled=true;$("aC").value=PROF.company||"";$("aT").value=PROF.trailer||"Gooseneck";$("aM").value=PROF.mpg||15;$("aE").textContent="";
+$("bAcct").onclick=()=>{if(needLogin())return;
+$("aN").value=PROF.name;$("aR").value=PROF.role;$("aR").disabled=true;$("aC").value=PROF.company||"";$("aP").value=PROF.phone||"";$("aT").value=PROF.trailer||"Gooseneck";$("aM").value=PROF.mpg||15;$("aE").textContent="";
 const price=PROF.role==="Broker"?CFG.priceBroker:CFG.priceDriver;
 $("aB").textContent=ACTIVE()?"Plan active"+(PROF.sub_period_end?" · renews "+new Date(PROF.sub_period_end).toLocaleDateString():""):"No active plan ("+price+"). "+(PROF.role==="Broker"?"You need a plan to post loads.":"You need a plan to request loads.");
-$("aBB").textContent=ACTIVE()?"Manage billing":"Subscribe "+price;$("aBB").onclick=()=>ACTIVE()?goPortal():goPay();
-$("dA").showModal()};
+$("aBB").textContent=ACTIVE()?"Manage billing":"Subscribe "+price;$("aBB").onclick=()=>ACTIVE()?goPortal():goPay();$("dA").showModal()};
 $("aO").onclick=async()=>{await sb.auth.signOut();$("dA").close();toast("Logged out.")};
 $("aS").onclick=async()=>{const n=$("aN").value.trim();if(!n){$("aE").textContent="Enter your name.";return}
-const p={name:n.slice(0,60),company:$("aC").value.trim().slice(0,80),trailer:$("aT").value,mpg:+$("aM").value||15};
+const p={name:n.slice(0,60),company:$("aC").value.trim().slice(0,80),phone:$("aP").value.trim().slice(0,20),trailer:$("aT").value,mpg:+$("aM").value||15};
 const{error}=await sb.from("profiles").update(p).eq("id",ME);if(error){$("aE").textContent="Could not save.";return}await loadProfile();$("dA").close();toast("Account saved.")};
-$("bPost").onclick=()=>{if(needLogin())return;if(!PROF||PROF.role!=="Broker"){toast("Only broker accounts can post loads.");return}if(!ACTIVE()){toast("Start your broker plan to post loads.");goPay();return}$("pE").textContent="";$("dP").showModal()};
-$("pS").onclick=async()=>{const f=$("pF").value,t=$("pT").value,c=$("pC").value.trim(),w=+$("pL").value,pay=+$("pY").value;
-if(f===t||!c||!(w>0)||!(pay>0)){$("pE").textContent="Pick two different cities and fill in cargo, weight and pay.";return}
+$("bPost").onclick=()=>{if(needLogin())return;if(PROF.role!=="Broker"){toast("Only broker accounts can post loads.");return}if(!ACTIVE()){toast("Start your broker plan to post loads.");goPay();return}
+if(!PROF.phone){toast("Add your phone number in your account first, so drivers can reach you.");$("bAcct").click();return}
+if(!HAVE_MAP){toast("Setup needed: add your Mapbox token.");return}$("pE").textContent="";$("dP").showModal()};
+const r2=x=>Math.round(x*100)/100;
+$("pS").onclick=async()=>{const pa=$("pA").value.trim(),da=$("pB").value.trim(),c=$("pC").value.trim(),w=+$("pL").value,pay=+$("pY").value;
+if(!pa||!da||!c||!(w>0)||!(pay>0)){$("pE").textContent="Fill in both addresses, cargo, weight and pay.";return}
 if(w>16500){$("pE").textContent="Hotshot loads top out around 16,500 lb. Lower the weight.";return}
-const{error}=await sb.from("loads").insert({from_city:f,to_city:t,cargo:c.slice(0,80),lbs:Math.round(w),trailer:$("pR").value,pay:Math.round(pay),pickup:$("pD").value,hot:$("pH").checked,poster:ME,poster_name:PROF.name+(PROF.company?" at "+PROF.company:"")});
-if(error){$("pE").textContent="Could not post. Check that your plan is active.";return}$("dP").close();["pC","pL","pY"].forEach(i=>$(i).value="");toast("Load posted.")};
+$("pS").disabled=true;$("pE").textContent="Finding addresses...";
+try{const a=await geocode(pa),b=await geocode(da),d=await drive(a,b);
+const{data,error}=await sb.from("loads").insert({from_city:a.label,to_city:b.label,cargo:c.slice(0,80),lbs:Math.round(w),trailer:$("pR").value,pay:Math.round(pay),pickup:$("pD").value,hot:$("pH").checked,poster:ME,poster_name:PROF.name+(PROF.company?" at "+PROF.company:""),plat:r2(a.lat),plng:r2(a.lng),dlat:r2(b.lat),dlng:r2(b.lng),miles:d.mi,drive_minutes:d.mins}).select("id").single();
+if(error)throw error;
+const e2=(await sb.from("load_private").insert({load_id:data.id,pickup_addr:a.full,drop_addr:b.full})).error;if(e2)throw e2;
+$("dP").close();["pA","pB","pC","pL","pY"].forEach(i=>$(i).value="");toast("Load posted.");await loadLoads()}
+catch(e){$("pE").textContent=e.message||"Could not post. Check that your plan is active."}finally{$("pS").disabled=false}};
 async function requestLoad(l){if(needLogin())return;if(PROF.role!=="Driver"){toast("Only driver accounts can request loads.");return}
-if(!l[0].startsWith("p_")){toast("This is a sample load. Real loads from brokers can be requested.");return}
 if(!ACTIVE()){toast("Start your driver plan to request loads.");goPay();return}
-const{error}=await sb.from("requests").upsert({load_id:l[0].slice(2),driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer},{onConflict:"load_id,driver",ignoreDuplicates:true});
-toast(error?"Could not send: "+error.message:"Request sent. The broker can see your name and truck.")}
+if(!PROF.phone){toast("Add your phone number in your account first, so the broker can reach you.");$("bAcct").click();return}
+const note=($("rn")&&$("rn").value.trim().slice(0,140))||"";
+const{error}=await sb.from("requests").insert({load_id:l.id,driver:ME,driver_name:PROF.name,company:PROF.company||"",trailer:PROF.trailer,note});
+if(error){toast(error.code==="23505"?"You already requested this load.":"Could not send: "+error.message);return}toast("Request sent. You'll see the broker's answer here.");await loadReqs()}
+try{const s=JSON.parse(localStorage.getItem("hs")||"null");if(s){$("iD").value=s.d;$("iM").value=s.m;$("iU").value=s.u}}catch(e){}
+["fT","fS","fQ","iD","iM","iU"].forEach(i=>$(i).addEventListener("input",()=>{try{localStorage.setItem("hs",JSON.stringify({d:$("iD").value,m:$("iM").value,u:$("iU").value}))}catch(e){}render()}));
 if(CONFIGURED){
-sb.auth.onAuthStateChange((ev,sess)=>{ME=sess?sess.user.id:null;if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs()});
+sb.auth.onAuthStateChange((ev,sess)=>{ME=sess?sess.user.id:null;CT={};PRIV={};if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs()});
 loadLoads();
 sb.channel("live").on("postgres_changes",{event:"*",schema:"public",table:"loads"},loadLoads).on("postgres_changes",{event:"*",schema:"public",table:"requests"},loadReqs).subscribe();
 if(new URLSearchParams(location.search).get("paid")){history.replaceState({},"",location.pathname);toast("Payment received. Activating your plan...");let n=0;const t=setInterval(async()=>{if(ME)await loadProfile();if(ACTIVE()||++n>8){clearInterval(t);if(ACTIVE())toast("Your plan is active.")}},2000)}
-}
-drawMap();render();
+}else render();
 </script>
 </body>
 </html>
