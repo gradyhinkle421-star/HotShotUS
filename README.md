@@ -2,7 +2,7 @@
 
 One site, hosted on Vercel:
 
-| Address | File | What it is |
+| Address | File | What it is | 
 |---|---|---|
 | `/` | `index.html` | Marketing homepage (pricing, FAQ) |
 | `/board` | `board.html` | The load board app: map, accounts, posting, requests |
