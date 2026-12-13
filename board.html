@@ -114,8 +114,13 @@ dialog{max-height:90vh;overflow:auto}
 <div><label for="lR">I am a</label><select id="lR"><option>Driver</option><option>Broker</option></select><div class="note" id="lPr"></div></div></div>
 <div><label for="lE">Email</label><input id="lE" type="email" autocomplete="email"></div>
 <div><label for="lP">Password (8+ characters)</label><input id="lP" type="password" minlength="8" autocomplete="current-password"></div>
+<button type="button" id="lF" style="border:0;background:none;text-align:left;padding:0;color:var(--acc);font-weight:600;cursor:pointer">Forgot your password?</button>
 <div class="err" id="lErr" role="alert"></div>
 <div class="f2"><button class="hb" id="lX">Cancel</button><button class="hb pri" id="lS">Continue</button></div></div></dialog>
+<dialog id="dR"><h2>New password</h2><div class="f">
+<div><label for="rP">Choose a new password (8+ characters)</label><input id="rP" type="password" minlength="8" autocomplete="new-password"></div>
+<div class="err" id="rE" role="alert"></div>
+<div class="f2"><button class="hb" id="rX">Cancel</button><button class="hb pri" id="rS">Save password</button></div></div></dialog>
 <dialog id="dA"><h2>Your account</h2><div class="f">
 <div><label for="aN">Name</label><input id="aN" maxlength="60" autocomplete="name"></div>
 <div class="f2"><div><label for="aR">I am a</label><select id="aR"><option>Driver</option><option>Broker</option></select></div><div><label for="aC">Company or truck</label><input id="aC" maxlength="80" placeholder="Optional"></div></div>
@@ -232,6 +237,9 @@ async function loadLoads(){const{data}=await sb.from("loads").select("*").order(
 LOADS=(data||[]).filter(x=>x.plat!=null&&x.dlat!=null&&COL[x.trailer]).map(x=>({id:x.id,from:String(x.from_city||""),to:String(x.to_city||""),cargo:String(x.cargo),lbs:+x.lbs,trailer:x.trailer,pay:+x.pay,pickup:String(x.pickup),hot:!!x.hot,by:x.poster,byName:String(x.poster_name),plat:+x.plat,plng:+x.plng,dlat:+x.dlat,dlng:+x.dlng,mi:+x.miles||1,mins:+x.drive_minutes||60,terms:x.pay_terms||"Not stated",hours:String(x.pickup_hours||""),pallets:x.pallets,dims:String(x.dims||""),over:!!x.oversize,tarp:!!x.tarp,tolls:!!x.tolls_paid,help:!!x.loading_help}));loadBrokers()}
 async function loadReqs(){if(!ME){REQS=[];detail(true);return}const{data}=await sb.from("requests").select("*");REQS=data||[];detail(true)}
 $("lPr").textContent="Drivers: "+CFG.priceDriver+" to request loads. Brokers: "+CFG.priceBroker+" to post loads. Browsing is free.";
+$("lF").onclick=async()=>{const e=$("lE").value.trim();if(!e){$("lErr").textContent="Type your email above first.";return}const{error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+"/board"});$("lErr").textContent=error?error.message:"If that email has an account, a reset link is on its way."};
+$("rX").onclick=()=>$("dR").close();
+$("rS").onclick=async()=>{const p=$("rP").value;if(p.length<8){$("rE").textContent="Use at least 8 characters.";return}const{error}=await sb.auth.updateUser({password:p});if(error){$("rE").textContent=error.message;return}$("rP").value="";$("dR").close();toast("Password updated.")};
 $("lMode").onchange=()=>{$("lUp").style.display=$("lMode").value==="up"?"grid":"none"};
 $("lX").onclick=()=>$("dL").close();$("aX").onclick=()=>$("dA").close();$("pX").onclick=()=>$("dP").close();
 $("lS").onclick=async()=>{$("lErr").textContent="";const e=$("lE").value.trim(),p=$("lP").value,up=$("lMode").value==="up";
@@ -279,7 +287,7 @@ if(!HAVE_MAP){toast("Map key needed.");return}
 try{const g=await geocode(q);TRUCK={lat:g.lat,lng:g.lng,label:g.label};try{localStorage.setItem("ht",JSON.stringify(TRUCK))}catch(e){}$("iL").value=g.label;showTruck();render();toast("Truck location set to "+g.label+".")}catch(e){toast("Could not find that location.")}};
 try{const t=JSON.parse(localStorage.getItem("ht")||"null");if(t&&t.lat){TRUCK=t;$("iL").value=t.label;showTruck()}}catch(e){}
 if(CONFIGURED){
-sb.auth.onAuthStateChange((ev,sess)=>{ME=sess?sess.user.id:null;CT={};PRIV={};if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs();loadRpts()});
+sb.auth.onAuthStateChange((ev,sess)=>{if(ev==="PASSWORD_RECOVERY")$("dR").showModal();ME=sess?sess.user.id:null;CT={};PRIV={};if(ME)loadProfile();else{PROF=null;applyProf()}loadReqs();loadRpts()});
 loadLoads();
 sb.channel("live").on("postgres_changes",{event:"*",schema:"public",table:"loads"},loadLoads).on("postgres_changes",{event:"*",schema:"public",table:"requests"},loadReqs).subscribe();
 if(new URLSearchParams(location.search).get("paid")){history.replaceState({},"",location.pathname);toast("Payment received. Activating your plan...");let n=0;const t=setInterval(async()=>{if(ME)await loadProfile();if(ACTIVE()||++n>8){clearInterval(t);if(ACTIVE())toast("Your plan is active.")}},2000)}
