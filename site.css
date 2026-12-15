@@ -79,3 +79,36 @@
 .hs form.c label{display:block;font-size:13px;color:var(--mut);margin-top:12px}
 .hs form.c input,.hs form.c select,.hs form.c textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;background:#fff}
 .hs form.c .btn{border:0;cursor:pointer;margin-top:16px}
+
+/* ===== Dark theme ===== */
+html,body{background:#0f1316}
+.hs{--ink:#eceff1;--mut:#8f9ba5;--line:#262d33;--acc:#ff6a3d;--bg:#0f1316;background:#0f1316;color:#eceff1;color-scheme:dark}
+.hs .nav{background:rgba(15,19,22,.92);border-bottom:1px solid #262d33;backdrop-filter:blur(8px)}
+.hs .logo{color:#eceff1}.hs .links a{color:#c7d0d6}
+.hs .btn{color:#14181c!important}
+.hs .btn.ghost{background:transparent;color:#eceff1!important;border-color:#3a434b}
+.hs .hero{background:#0f1316;color:#eceff1;padding:72px 0}
+.hs .hero p{color:#8f9ba5}
+.hs .mock{background:#171c20;border-color:#262d33}
+.hs .map svg{background:#0f1316}
+.hs .map svg polygon{fill:#232a30;stroke:#323a41}
+.hs .map svg circle{stroke:#0f1316}
+.hs .map svg circle[fill="#14181c"]{fill:#fff}
+.hs .map svg text[fill="#fff"]{fill:#14181c}
+.hs .map .c{fill:#8f9ba5;stroke:#232a30}
+.hs .leg,.hs .det,.hs .g4>div{border-color:#262d33}
+.hs .keep{background:#3ecf8e;color:#06140c}
+.hs .strip{background:#13181b;border-color:#262d33}
+.hs section.sec{padding:88px 0}
+.hs section.alt{background:#13181b;border-color:#262d33}
+.hs .grid3{gap:24px}
+.hs .card{background:#171c20;border-color:#262d33}
+.hs .card p,.hs details p{color:#8f9ba5}
+.hs .num{color:#14181c}
+.hs .price li{border-color:#262d33}.hs .price li:before{color:#3ecf8e}
+.hs details{background:#171c20;border-color:#262d33}
+.hs .band{background:var(--acc);color:#14181c}.hs .band h2{color:#14181c}
+.hs .band .btn{background:#14181c;color:#fff!important}
+.hs .foot{background:#0f1316;border-top:1px solid #262d33;color:#8f9ba5}.hs .foot a{color:#c7d0d6}
+.hs .doc p,.hs .doc li{color:#c7d0d6}.hs .doc .meta{color:#8f9ba5}
+.hs form.c input,.hs form.c select,.hs form.c textarea{background:#171c20;color:#eceff1;border-color:#262d33}

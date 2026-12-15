@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#e8461e"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f1316"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Hotshot Board – open loads, fuel and upkeep costs</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
@@ -71,6 +71,15 @@ dialog h2{margin:0 0 8px;font-size:26px}.f{display:grid;gap:10px}.f2{display:gri
 #map{height:420px;background:var(--water);z-index:0}.rq{padding:8px 0;border-top:1px solid var(--line);margin-top:8px}.mine a{color:var(--acc);font-weight:600}
 dialog{max-height:90vh;overflow:auto}
 @media(max-width:600px){button,.hb,.btn,.item{min-height:44px}input,select,textarea{font-size:16px}h1{font-size:28px}.stats .num{font-size:22px}.hbtns{width:100%}.hbtns .hb{flex:1}}
+:root:root:root{--bg:#0f1316;--surf:#171c20;--ink:#eceff1;--mut:#8f9ba5;--line:#262d33;--acc:#ff6a3d;--accink:#14181c;--good:#3ecf8e;--bad:#ff8b82;--land:#232a30;--water:#0f1316;--gn:#5aa3e8;--fl:#ff6a3d;--dv:#b690ee;color-scheme:dark}
+header{padding-top:28px;padding-bottom:16px}h1{font-size:40px}
+main{gap:20px}.card{border-radius:12px}.list{gap:10px}.item{padding:14px}.detail{padding:18px}
+.net{color:#06140c}.tag[style*="var(--good)"]{color:#06140c!important}
+.leaflet-container{background:var(--water);font-family:inherit}
+.leaflet-tooltip{background:var(--surf);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.leaflet-tooltip-top:before{border-top-color:var(--line)}
+.leaflet-bar a,.leaflet-bar a:hover{background:var(--surf);color:var(--ink);border-color:var(--line)}
+.leaflet-control-attribution{background:rgba(15,19,22,.75)!important;color:var(--mut)!important}.leaflet-control-attribution a{color:var(--mut)!important}
 </style>
 </head>
 <body>
@@ -151,7 +160,7 @@ dialog{max-height:90vh;overflow:auto}
 <script>
 const CFG={supabaseUrl:"https://gkbypompfknphnljdouz.supabase.co",anonKey:"sb_publishable_5wrCo50NSRKziB4KHlSseQ_3C4FmytU",mapboxToken:"pk.eyJ1IjoiZ3JhZHloaW5rbGU0MjEiLCJhIjoiY214ano3dGxwMGx1bTMwcHVrcG8waWRhNCJ9.PNfJl-XwvPRpSBigRgQk2Q",priceDriver:"$29/mo",priceBroker:"$49/mo"};
 const $=id=>document.getElementById(id);
-const COL={Gooseneck:"#2c6fb0",Flatbed:"#e8461e",Dovetail:"#7a4fb5"};
+const COL={Gooseneck:"#5aa3e8",Flatbed:"#ff6a3d",Dovetail:"#b690ee"};
 const $f=n=>"$"+Math.round(n).toLocaleString("en-US");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CONFIGURED=!CFG.supabaseUrl.startsWith("YOUR_");
@@ -162,7 +171,7 @@ const ACTIVE=()=>!!PROF&&["active","trialing"].includes(PROF.sub_status);
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("on"),3600)}
 let map=null,pins=null,rte=null;
 if(HAVE_MAP){map=L.map("map",{scrollWheelZoom:false}).setView([39.5,-98.35],4);
-L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token="+TOK,{tileSize:512,zoomOffset:-1,maxZoom:18,attribution:"&copy; Mapbox &copy; OpenStreetMap"}).addTo(map);
+L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/{z}/{x}/{y}?access_token="+TOK,{tileSize:512,zoomOffset:-1,maxZoom:18,attribution:"&copy; Mapbox &copy; OpenStreetMap"}).addTo(map);
 pins=L.layerGroup().addTo(map);rte=L.layerGroup().addTo(map)}
 else $("map").innerHTML='<div class="empty">Add your Mapbox token in the CFG block to show the live map.</div>';
 (function(){const o=["Today","Tomorrow"];for(let i=2;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);o.push(d.toLocaleDateString("en-US",{month:"short",day:"numeric"}))}$("pD").innerHTML=o.map(x=>"<option>"+x+"</option>").join("")})();
@@ -184,9 +193,9 @@ if(!r.length)sel=null;else if(!r.find(l=>l.id===sel))sel=r[0].id;
 $("list").innerHTML=r.length?r.map(l=>{const c=calc(l);return '<button class="card item'+(l.id===sel?" sel":"")+'" data-id="'+l.id+'"><span class="route-t">'+(l.hot?'<span class="tag hot">HOT</span>':"")+(BROKERS[l.by]&&BROKERS[l.by].verified?'<span class="tag" style="background:var(--good)">✓ Verified</span>':'')+esc(short(l.from))+' to '+esc(short(l.to))+'</span><span class="num">'+$f(l.pay)+'</span><small>'+esc(l.cargo)+' · '+l.trailer+' · '+l.lbs.toLocaleString("en-US")+' lb</small><small style="text-align:right">'+c.mi+' mi · $'+c.rate.toFixed(2)+'/mi</small><small>Pickup '+esc(l.pickup)+(l.terms&&l.terms!=="Not stated"?' · '+esc(l.terms):'')+(c.dh!=null?' · '+c.dh+' mi to pickup':'')+'</small><small style="text-align:right;color:'+(c.net>0?"var(--good)":"var(--bad)")+';font-weight:600">Keep '+$f(c.net)+'</small></button>'}).join(""):'<div class="card empty"><b style="font-size:18px">No open loads yet</b><br>Brokers can post the first one.<br><button class="btn" style="width:auto;padding:10px 20px" onclick="bPost.click()">Post a load</button></div>';
 $("list").querySelectorAll(".item").forEach(b=>b.onclick=()=>pick(b.dataset.id));
 drawPins(r);detail()}
-function drawPins(r){if(!map)return;pins.clearLayers();r.forEach(l=>{L.circleMarker([l.plat,l.plng],{radius:l.hot?10:8,color:l.id===sel?"#14181c":"#fff",weight:l.id===sel?3:2,fillColor:COL[l.trailer],fillOpacity:1}).bindTooltip(short(l.from)+" to "+short(l.to)+" · "+$f(l.pay)).on("click",()=>pick(l.id)).addTo(pins)})}
+function drawPins(r){if(!map)return;pins.clearLayers();r.forEach(l=>{L.circleMarker([l.plat,l.plng],{radius:l.hot?10:8,color:l.id===sel?"#fff":"#0f1316",weight:l.id===sel?3:2,fillColor:COL[l.trailer],fillOpacity:1}).bindTooltip(short(l.from)+" to "+short(l.to)+" · "+$f(l.pay)).on("click",()=>pick(l.id)).addTo(pins)})}
 async function drawRoute(l){if(!rte)return;let g=ROUTES[l.id];if(!g){try{const r=await fetch("https://api.mapbox.com/directions/v5/mapbox/driving/"+l.plng+","+l.plat+";"+l.dlng+","+l.dlat+"?overview=full&geometries=geojson&access_token="+TOK);g=(await r.json()).routes[0].geometry;ROUTES[l.id]=g}catch(e){g={type:"LineString",coordinates:[[l.plng,l.plat],[l.dlng,l.dlat]]}}}
-if(sel!==l.id)return;rte.clearLayers();const ln=L.geoJSON(g,{style:{color:"#e8461e",weight:5}}).addTo(rte);L.circleMarker([l.dlat,l.dlng],{radius:8,color:"#fff",weight:2,fillColor:"#14181c",fillOpacity:1}).bindTooltip("Drop-off area").addTo(rte);map.fitBounds(ln.getBounds(),{padding:[40,40]})}
+if(sel!==l.id)return;rte.clearLayers();const ln=L.geoJSON(g,{style:{color:"#e8461e",weight:5}}).addTo(rte);L.circleMarker([l.dlat,l.dlng],{radius:8,color:"#0f1316",weight:2,fillColor:"#fff",fillOpacity:1}).bindTooltip("Drop-off area").addTo(rte);map.fitBounds(ln.getBounds(),{padding:[40,40]})}
 const card=c=>c&&c.name?'<div style="margin-top:6px"><b>'+esc(c.name)+'</b>'+(c.company?' at '+esc(c.company):'')+'<br>'+(c.phone?'<a href="tel:'+esc(c.phone.replace(/[^\d+]/g,""))+'">Call '+esc(c.phone)+'</a> · <a href="sms:'+esc(c.phone.replace(/[^\d+]/g,""))+'">Text</a> · ':'')+(c.email?'<a href="mailto:'+esc(c.email)+'">Email</a>':'')+'</div>':'';
 const addr=l=>{const p=PRIV[l.id];return p&&p.pickup_addr?'<div style="margin-top:8px"><b>Pickup:</b> '+esc(p.pickup_addr)+'<br><b>Drop-off:</b> '+esc(p.drop_addr)+'</div>':''};
 function actions(l){
@@ -280,7 +289,7 @@ const{error}=await sb.from("requests").insert({load_id:l.id,driver:ME,driver_nam
 if(error){toast(error.code==="23505"?"You already requested this load.":"Could not send: "+error.message);return}toast("Request sent. You'll see the broker's answer here.");await loadReqs()}
 try{const s=JSON.parse(localStorage.getItem("hs")||"null");if(s){$("iD").value=s.d;$("iM").value=s.m;$("iU").value=s.u}}catch(e){}
 ["fT","fS","fQ","fP","fV","iD","iM","iU"].forEach(i=>$(i).addEventListener("input",()=>{try{localStorage.setItem("hs",JSON.stringify({d:$("iD").value,m:$("iM").value,u:$("iU").value}))}catch(e){}render()}));
-function showTruck(){if(!map)return;if(truckMk){truckMk.remove();truckMk=null}if(TRUCK)truckMk=L.circleMarker([TRUCK.lat,TRUCK.lng],{radius:7,color:"#fff",weight:2,fillColor:"#14181c",fillOpacity:1}).bindTooltip("Your truck").addTo(map)}
+function showTruck(){if(!map)return;if(truckMk){truckMk.remove();truckMk=null}if(TRUCK)truckMk=L.circleMarker([TRUCK.lat,TRUCK.lng],{radius:7,color:"#0f1316",weight:2,fillColor:"#fff",fillOpacity:1}).bindTooltip("Your truck").addTo(map)}
 $("iLb").onclick=async()=>{const q=$("iL").value.trim();
 if(!q){TRUCK=null;try{localStorage.removeItem("ht")}catch(e){}showTruck();render();return}
 if(!HAVE_MAP){toast("Map key needed.");return}
